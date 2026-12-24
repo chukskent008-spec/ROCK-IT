@@ -64,7 +64,7 @@ export default function App() {
           <Text numberOfLines={1} style={styles.trackArtist}>{track.user?.name || "Unknown artist"} · {formatDuration(track.duration)}</Text>
         </View>
         <Text style={styles.trackMore}>•••</Text>
-      </View>
+      </Pressable>
     );
   };
 
