@@ -11,6 +11,15 @@
       "adaptiveIcon": {
         "backgroundColor": "#090910"
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true,
+          "enableBackgroundRecording": false
+        }
+      ]
+    ]
   }
 }
