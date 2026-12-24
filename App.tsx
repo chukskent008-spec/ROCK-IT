@@ -4,7 +4,8 @@ import {
   StyleSheet, StatusBar, Image, ActivityIndicator, Keyboard,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { AudiusTrack, formatDuration, getArtworkUrl, getTrendingTracks, searchTracks } from "./src/audius";
+import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
+import { AudiusTrack, formatDuration, getArtworkUrl, getTrackStreamUrl, getTrendingTracks, searchTracks } from "./src/audius";
 
 const C = { bg: "#090910", panel: "#151522", purple: "#8B5CF6", orange: "#FF7A32", text: "#F7F5FF", muted: "#9895A8" };
 const categories = ["Afrobeats", "Gospel", "Hip-hop", "R&B", "Pop"];
@@ -16,6 +17,9 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
+  const [selectedTrack, setSelectedTrack] = useState<AudiusTrack | null>(null);
+  const player = useAudioPlayer(null, { updateInterval: 1000 });
+  const playback = useAudioPlayerStatus(player);
 
   const loadTrending = async () => {
     setLoading(true); setError(""); setHasSearched(false);
@@ -33,12 +37,27 @@ export default function App() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { loadTrending(); }, []);
+  useEffect(() => {
+    loadTrending();
+    setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: "doNotMix" }).catch(() => {});
+  }, []);
+
+  const playTrack = (track: AudiusTrack) => {
+    setSelectedTrack(track);
+    player.replace({ uri: getTrackStreamUrl(track.id), headers: { Accept: "audio/mpeg" } });
+    player.play();
+    player.setActiveForLockScreen(true, { title: track.title, artist: track.user?.name || "Audius artist", artworkUrl: getArtworkUrl(track) });
+  };
+
+  const togglePlayback = () => {
+    if (!selectedTrack) return;
+    if (playback.playing) player.pause(); else player.play();
+  };
 
   const TrackRow = ({ track }: { track: AudiusTrack }) => {
     const artwork = getArtworkUrl(track);
     return (
-      <View style={styles.trackRow}>
+      <Pressable onPress={() => playTrack(track)} style={styles.trackRow}>
         {artwork ? <Image source={{ uri: artwork }} style={styles.artwork} /> : <View style={[styles.artwork, styles.artFallback]}><Text style={styles.artFallbackText}>♫</Text></View>}
         <View style={styles.trackInfo}>
           <Text numberOfLines={1} style={styles.trackTitle}>{track.title || "Untitled track"}</Text>
