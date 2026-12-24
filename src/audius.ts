@@ -48,7 +48,7 @@ export async function getTrendingTracks(): Promise<AudiusTrack[]> {
 }
 
 export function getTrackStreamUrl(trackId: string): string {
-  return `${API_BASE}/tracks/${encodeURIComponent(trackId)}/stream?app_name=ROCK%20IT`;
+  return `${API_BASE}/tracks/${encodeURIComponent(trackId)}/stream?app_name=ROCK%20IT&api_key=${encodeURIComponent(API_KEY)}`;
 }
 
 export function getArtworkUrl(track: AudiusTrack): string | undefined {
