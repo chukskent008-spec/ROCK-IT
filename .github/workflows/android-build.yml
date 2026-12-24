@@ -1,6 +1,8 @@
 name: Android APK Build
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,15 +21,31 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Create or link the EAS project
-        run: npx eas-cli@latest init --force --non-interactive
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "1"
 
-      - name: Build Android APK
-        run: npx eas-cli@latest build --platform android --profile preview --non-interactive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Build installable debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload ROCK IT APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROCK-IT-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
