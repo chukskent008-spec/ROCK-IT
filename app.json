@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "ROCK IT",
+    "slug": "rock-it",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.rockit.music",
+      "adaptiveIcon": {
+        "backgroundColor": "#090910"
+      }
+    }
+  }
+}
