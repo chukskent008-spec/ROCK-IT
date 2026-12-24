@@ -114,9 +114,14 @@ export default function App() {
         </ScrollView>
 
         <View style={styles.player}>
-          <View style={styles.playerArt}><Text style={styles.playerArtText}>♫</Text></View>
-          <View style={styles.playerInfo}><Text style={styles.playerTitle}>ROCK IT player</Text><Text style={styles.playerSub}>Choose a track — playback is coming next</Text></View>
-          <Text style={styles.playerControl}>▶</Text>
+          {selectedTrack && getArtworkUrl(selectedTrack) ? <Image source={{ uri: getArtworkUrl(selectedTrack) }} style={styles.playerArt} /> : <View style={styles.playerArt}><Text style={styles.playerArtText}>♫</Text></View>}
+          <View style={styles.playerInfo}>
+            <Text numberOfLines={1} style={styles.playerTitle}>{selectedTrack?.title || "ROCK IT player"}</Text>
+            <Text numberOfLines={1} style={styles.playerSub}>{selectedTrack ? `${selectedTrack.user?.name || "Audius artist"} · ${formatDuration(playback.currentTime)} / ${formatDuration(playback.duration)}` : "Tap a song to start listening"}</Text>
+          </View>
+          <Pressable accessibilityLabel={playback.playing ? "Pause" : "Play"} onPress={togglePlayback} disabled={!selectedTrack}>
+            <Text style={styles.playerControl}>{playback.playing ? "Ⅱ" : "▶"}</Text>
+          </Pressable>
         </View>
         <View style={styles.nav}>
           {["Home", "Search", "Library"].map(item => <Pressable key={item} onPress={() => setTab(item)} style={styles.navItem}>
