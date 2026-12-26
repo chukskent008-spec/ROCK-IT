@@ -1,8 +1,6 @@
-// Audius read-only API client for ROCK IT.
-// The API key is intended for client-side use. Never add the Audius
-// Bearer Token or API Secret to this app or its public repository.
-
-const API_BASE = "https://api.audius.co/v1";
+// Audius API client for ROCK IT.
+// Only tracks explicitly marked downloadable are offered for offline saving.
+const API_BASES = ["https://api.audius.co/v1", "https://discoveryprovider.audius.co/v1"];
 const API_KEY = "0x7cfd491fe6d075840d72c05903a5e88e2cc7cc99";
 
 export type AudiusTrack = {
@@ -13,42 +11,50 @@ export type AudiusTrack = {
   duration?: number;
   permalink?: string;
   is_downloadable?: boolean;
+  is_streamable?: boolean;
+  localUri?: string;
 };
 
-type ApiResponse<T> = {
-  data?: T;
-  errors?: Array<{ message?: string }>;
-};
+type ApiResponse<T> = { data?: T; errors?: Array<{ message?: string }> };
 
 async function request<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { "x-api-key": API_KEY, Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`Audius request failed (${response.status})`);
+  let lastError: Error = new Error("Audius is temporarily unavailable.");
+  for (const base of API_BASES) {
+    try {
+      const response = await fetch(`${base}${path}`, {
+        headers: { "x-api-key": API_KEY, Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`Music service returned ${response.status}.`);
+      const payload = (await response.json()) as ApiResponse<T>;
+      if (!payload.data) throw new Error(payload.errors?.[0]?.message || "No music results returned.");
+      return payload.data;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("Network request failed.");
+    }
   }
-  const payload = (await response.json()) as ApiResponse<T>;
-  if (!payload.data) {
-    throw new Error(payload.errors?.[0]?.message || "No music results returned.");
-  }
-  return payload.data;
+  throw new Error(`Couldn't reach the music service. Check your internet and try again. (${lastError.message})`);
 }
 
 export async function searchTracks(query: string): Promise<AudiusTrack[]> {
   const cleanQuery = query.trim();
   if (!cleanQuery) return [];
-  const data = await request<AudiusTrack[]>(
-    `/tracks/search?query=${encodeURIComponent(cleanQuery)}&limit=20`
-  );
-  return data;
+  const data = await request<AudiusTrack[]>(`/tracks/search?query=${encodeURIComponent(cleanQuery)}&limit=30`);
+  return data.filter(track => track.is_streamable !== false);
 }
 
 export async function getTrendingTracks(): Promise<AudiusTrack[]> {
-  return request<AudiusTrack[]>("/tracks/trending?limit=20");
+  const data = await request<AudiusTrack[]>("/tracks/trending?limit=30");
+  return data.filter(track => track.is_streamable !== false);
 }
 
-export function getTrackStreamUrl(trackId: string): string {
-  return `${API_BASE}/tracks/${encodeURIComponent(trackId)}/stream?app_name=ROCK%20IT&api_key=${encodeURIComponent(API_KEY)}`;
+export function getTrackStreamUrl(trackId: string, fallback = false): string {
+  const base = API_BASES[fallback ? 1 : 0];
+  return `${base}/tracks/${encodeURIComponent(trackId)}/stream?app_name=ROCK%20IT&api_key=${encodeURIComponent(API_KEY)}`;
+}
+
+export function getTrackDownloadUrl(trackId: string, title: string): string {
+  const filename = `${title.replace(/[^a-z0-9-_ ]/gi, "").trim() || "ROCK-IT-track"}.mp3`;
+  return `${API_BASES[0]}/tracks/${encodeURIComponent(trackId)}/download?filename=${encodeURIComponent(filename)}&api_key=${encodeURIComponent(API_KEY)}`;
 }
 
 export function getArtworkUrl(track: AudiusTrack): string | undefined {
