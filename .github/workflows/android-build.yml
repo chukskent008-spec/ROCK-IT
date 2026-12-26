@@ -37,7 +37,17 @@ jobs:
 
       - name: Build standalone release APK with embedded JavaScript
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle dependency/build attempt $attempt failed; retrying in 20 seconds..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Upload ROCK IT standalone APK
         uses: actions/upload-artifact@v4
