@@ -93,7 +93,7 @@ export default function App() {
           <Text numberOfLines={1} style={styles.trackTitle}>{track.title || "Untitled track"}</Text>
           <Text numberOfLines={1} style={styles.trackArtist}>{track.user?.name || "Unknown artist"} · {formatDuration(track.duration)}</Text>
         </View>
-        <Text style={styles.trackMore}>•••</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Download track" onPress={() => downloadTrack(track)} disabled={downloadingId === track.id} hitSlop={10} style={styles.downloadButton}><Text style={styles.downloadText}>{downloadingId === track.id ? "…" : downloadedTracks.some(item => item.id === track.id) ? "✓" : "↓"}</Text></Pressable>
       </Pressable>
     );
   };
@@ -131,6 +131,18 @@ export default function App() {
             </ScrollView>
           </>}
 
+          {tab === "Library" ? <>
+            <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Your offline Library</Text><Pressable onPress={loadDownloaded}><Text style={styles.seeAll}>REFRESH</Text></Pressable></View>
+            {downloadedTracks.length > 0 ? <View style={styles.trackList}>{downloadedTracks.map(track => (
+              <View key={track.id} style={styles.trackRow}>
+                <Pressable onPress={() => playTrack(track)} style={styles.libraryPlay}>
+                  {getArtworkUrl(track) ? <Image source={{ uri: getArtworkUrl(track) }} style={styles.artwork} /> : <View style={[styles.artwork, styles.artFallback]}><Text style={styles.artFallbackText}>♫</Text></View>}
+                  <View style={styles.trackInfo}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><Text numberOfLines={1} style={styles.trackArtist}>{track.user?.name || "Audius artist"} · Offline ready</Text></View>
+                </Pressable>
+                <Pressable onPress={() => removeDownload(track)} hitSlop={10}><Text style={styles.downloadText}>×</Text></Pressable>
+              </View>
+            ))}</View> : <View style={styles.emptyCard}><Text style={styles.emptyIcon}>♫</Text><Text style={styles.emptyTitle}>Your Library is empty</Text><Text style={styles.emptyCopy}>Tracks that allow downloads will appear here for offline listening.</Text><Pressable style={styles.retryButton} onPress={() => setTab("Home")}><Text style={styles.retryText}>EXPLORE MUSIC</Text></Pressable></View>}
+          </> : <>
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>{tab === "Search" ? (hasSearched ? "Search results" : "Find your sound") : "Trending on Audius"}</Text>
             <Pressable onPress={loadTrending}><Text style={styles.seeAll}>REFRESH</Text></Pressable>
@@ -140,6 +152,8 @@ export default function App() {
             : error ? <View style={styles.statusBox}><Text style={styles.errorText}>{error}</Text><Pressable style={styles.retryButton} onPress={() => hasSearched ? runSearch() : loadTrending()}><Text style={styles.retryText}>TRY AGAIN</Text></Pressable></View>
             : tracks.length > 0 ? <View style={styles.trackList}>{tracks.map(track => <TrackRow key={track.id} track={track} />)}</View>
             : <View style={styles.emptyCard}><Text style={styles.emptyIcon}>♫</Text><Text style={styles.emptyTitle}>{hasSearched ? "No tracks found" : "Your next favourite starts here"}</Text><Text style={styles.emptyCopy}>{hasSearched ? "Try another song or artist name." : "Trending music will appear here when available."}</Text></View>}
+
+          </>}
           <Text style={styles.sourceNote}>Music discovery powered by Audius. Availability and download rights vary by track.</Text>
         </ScrollView>
 
@@ -190,7 +204,9 @@ const styles = StyleSheet.create({
   trackRow: { flexDirection: "row", alignItems: "center", paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: "#292638" },
   artwork: { width: 52, height: 52, borderRadius: 10, backgroundColor: "#30234A" }, artFallback: { alignItems: "center", justifyContent: "center" },
   artFallbackText: { color: C.orange, fontSize: 25 }, trackInfo: { flex: 1, marginLeft: 12, marginRight: 8 },
-  trackTitle: { color: C.text, fontSize: 13, fontWeight: "800" }, trackArtist: { color: C.muted, fontSize: 10, marginTop: 5 }, trackMore: { color: C.muted, fontSize: 17, paddingHorizontal: 5 },
+  trackTitle: { color: C.text, fontSize: 13, fontWeight: "800" }, trackArtist: { color: C.muted, fontSize: 10, marginTop: 5 }, downloadButton: { minWidth: 34, height: 34, borderRadius: 10, backgroundColor: "#30234A", alignItems: "center", justifyContent: "center" },
+  downloadText: { color: C.orange, fontSize: 21, fontWeight: "900", paddingHorizontal: 7 },
+  libraryPlay: { flex: 1, flexDirection: "row", alignItems: "center" },
   statusBox: { minHeight: 130, backgroundColor: C.panel, borderRadius: 18, alignItems: "center", justifyContent: "center", padding: 20 },
   statusText: { color: C.muted, fontSize: 12, marginTop: 12 }, errorText: { color: "#FF9A8D", fontSize: 12, textAlign: "center" },
   retryButton: { backgroundColor: "#39216B", borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10, marginTop: 14 }, retryText: { color: "#FFF", fontSize: 10, fontWeight: "900" },
