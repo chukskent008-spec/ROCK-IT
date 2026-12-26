@@ -38,13 +38,14 @@ async function request<T>(path: string): Promise<T> {
 export async function searchTracks(query: string): Promise<AudiusTrack[]> {
   const cleanQuery = query.trim();
   if (!cleanQuery) return [];
-  const data = await request<AudiusTrack[]>(`/tracks/search?query=${encodeURIComponent(cleanQuery)}&limit=30`);
-  return data.filter(track => track.is_streamable !== false);
+  const data = await request<AudiusTrack[]>(`/tracks/search?query=${encodeURIComponent(cleanQuery)}&sort_method=relevant&limit=30`);
+  // Keep valid search matches visible; some Audius responses omit or misreport is_streamable.
+  return data.filter(track => Boolean(track && track.id && track.title));
 }
 
 export async function getTrendingTracks(): Promise<AudiusTrack[]> {
   const data = await request<AudiusTrack[]>("/tracks/trending?limit=30");
-  return data.filter(track => track.is_streamable !== false);
+  return data.filter(track => Boolean(track && track.id && track.title));
 }
 
 export function getTrackStreamUrl(trackId: string, fallback = false): string {
