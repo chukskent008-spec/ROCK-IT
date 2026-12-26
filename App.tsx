@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   SafeAreaView, View, Text, TextInput, ScrollView, Pressable,
-  StyleSheet, StatusBar, Image, ActivityIndicator, Keyboard, Alert,
+  StyleSheet, StatusBar, Image, ActivityIndicator, Keyboard, Alert, Linking,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
@@ -55,6 +55,14 @@ export default function App() {
     try { setTracks(await getTrendingTracks()); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't load music. Check your connection."); }
     finally { setLoading(false); }
+  };
+
+  const openYouTubeMusicSearch = async () => {
+    const clean = query.trim();
+    if (!clean) { Alert.alert("Search for music", "Enter a song, artist or album first."); return; }
+    const url = `https://music.youtube.com/search?q=${encodeURIComponent(clean)}`;
+    try { await Linking.openURL(url); }
+    catch { Alert.alert("Could not open YouTube Music", "Please install YouTube Music or try again in your browser."); }
   };
 
   const runSearch = async (term = query) => {
@@ -123,6 +131,10 @@ export default function App() {
             <TextInput value={query} onChangeText={setQuery} placeholder="Search songs, artists, albums..." placeholderTextColor={C.muted} style={styles.searchInput} returnKeyType="search" onSubmitEditing={() => runSearch()} />
             <Pressable onPress={() => runSearch()} style={styles.searchButton}><Text style={styles.searchButtonText}>GO</Text></Pressable>
           </View>
+
+          <Pressable onPress={openYouTubeMusicSearch} style={styles.youtubeSearchButton}>
+            <Text style={styles.youtubeSearchText}>♫  SEARCH YOUTUBE MUSIC  ↗</Text>
+          </Pressable>
 
           {tab === "Home" && <>
             <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Browse genres</Text></View>
@@ -196,6 +208,7 @@ const styles = StyleSheet.create({
   searchBox: { flexDirection: "row", alignItems: "center", backgroundColor: C.panel, borderRadius: 15, paddingHorizontal: 15, height: 54, borderWidth: 1, borderColor: "#242235" },
   searchIcon: { color: C.muted, fontSize: 25, marginRight: 10 }, searchInput: { flex: 1, color: C.text, fontSize: 13 },
   searchButton: { backgroundColor: C.purple, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 9 }, searchButtonText: { color: "#FFF", fontSize: 11, fontWeight: "900" },
+  youtubeSearchButton: { marginTop: 10, backgroundColor: "#242235", borderWidth: 1, borderColor: "#44366B", borderRadius: 12, paddingVertical: 12, alignItems: "center" }, youtubeSearchText: { color: "#D7C6FF", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
   sectionHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 27, marginBottom: 14 },
   sectionTitle: { color: C.text, fontSize: 17, fontWeight: "800" }, seeAll: { color: C.orange, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   chips: { gap: 9, paddingRight: 12 }, chip: { borderRadius: 20, borderWidth: 1, borderColor: "#302D40", paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.panel },
