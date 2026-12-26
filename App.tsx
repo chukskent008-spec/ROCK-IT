@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import {
   SafeAreaView, View, Text, TextInput, ScrollView, Pressable,
-  StyleSheet, StatusBar, Image, ActivityIndicator, Keyboard,
+  StyleSheet, StatusBar, Image, ActivityIndicator, Keyboard, Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
-import { AudiusTrack, formatDuration, getArtworkUrl, getTrackStreamUrl, getTrendingTracks, searchTracks } from "./src/audius";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
+import { AudiusTrack, formatDuration, getArtworkUrl, getTrackDownloadUrl, getTrackStreamUrl, getTrendingTracks, searchTracks } from "./src/audius";
 
 const C = { bg: "#090910", panel: "#151522", purple: "#8B5CF6", orange: "#FF7A32", text: "#F7F5FF", muted: "#9895A8" };
 const categories = ["Afrobeats", "Gospel", "Hip-hop", "R&B", "Pop"];
@@ -18,6 +20,33 @@ export default function App() {
   const [error, setError] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
   const [selectedTrack, setSelectedTrack] = useState<AudiusTrack | null>(null);
+  const [downloadedTracks, setDownloadedTracks] = useState<AudiusTrack[]>([]);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const loadDownloaded = async () => {
+    try { const raw = await AsyncStorage.getItem("rockit.downloads.v1"); setDownloadedTracks(raw ? JSON.parse(raw) as AudiusTrack[] : []); }
+    catch { setDownloadedTracks([]); }
+  };
+  const persistDownloads = async (items: AudiusTrack[]) => { setDownloadedTracks(items); await AsyncStorage.setItem("rockit.downloads.v1", JSON.stringify(items)); };
+  const downloadTrack = async (track: AudiusTrack) => {
+    if (track.is_downloadable !== true) { Alert.alert("Download unavailable", "The artist has not enabled downloads for this track."); return; }
+    if (downloadedTracks.some(item => item.id === track.id)) { Alert.alert("Already downloaded", "This track is already in your offline Library."); return; }
+    if (!FileSystem.documentDirectory) { Alert.alert("Storage unavailable", "ROCK IT cannot access app storage."); return; }
+    setDownloadingId(track.id);
+    try {
+      const result = await FileSystem.downloadAsync(getTrackDownloadUrl(track.id, track.title), FileSystem.documentDirectory + track.id + ".mp3");
+      if (result.status < 200 || result.status >= 300) throw new Error("The music provider rejected this download.");
+      await persistDownloads([{ ...track, localUri: result.uri }, ...downloadedTracks]);
+      Alert.alert("Download complete", track.title + " is saved for offline listening.");
+    } catch (error) { Alert.alert("Download failed", error instanceof Error ? error.message : "Check your connection and try again."); }
+    finally { setDownloadingId(null); }
+  };
+  const removeDownload = (track: AudiusTrack) => Alert.alert("Remove download?", "Remove " + track.title + "?", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Remove", style: "destructive", onPress: async () => {
+      if (track.localUri) await FileSystem.deleteAsync(track.localUri, { idempotent: true }).catch(() => {});
+      await persistDownloads(downloadedTracks.filter(item => item.id !== track.id));
+    } },
+  ]);
   const player = useAudioPlayer(null, { updateInterval: 1000 });
   const playback = useAudioPlayerStatus(player);
 
@@ -39,12 +68,13 @@ export default function App() {
 
   useEffect(() => {
     loadTrending();
+    loadDownloaded();
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: "doNotMix" }).catch(() => {});
   }, []);
 
   const playTrack = (track: AudiusTrack) => {
     setSelectedTrack(track);
-    player.replace({ uri: getTrackStreamUrl(track.id), headers: { Accept: "audio/mpeg" } });
+    player.replace({ uri: track.localUri || getTrackStreamUrl(track.id) });
     player.play();
     player.setActiveForLockScreen(true, { title: track.title, artist: track.user?.name || "Audius artist", artworkUrl: getArtworkUrl(track) });
   };
